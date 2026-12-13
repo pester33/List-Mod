@@ -1,3 +1,6 @@
+# v1.6.0
+- New look matching the GDGL v2 site: dark navy boxes with dashed borders, blue accents, and level cards with video thumbnails
+
 # v1.5.5
 - Moved to the new GD Gaming List site (gdgl-v2.onrender.com), since the old x10 host is gone
 

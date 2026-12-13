@@ -50,15 +50,19 @@ static void installUpdate(std::string version);
 // Colours
 // ---------------------------------------------------------------------------
 
-static constexpr ccColor3B COL_DARK = { 61, 34, 14 };      // header / bars
-static constexpr ccColor3B COL_FIELD = { 42, 23, 8 };      // search box / info box
-static constexpr ccColor3B COL_MAIN = { 122, 69, 32 };     // main list rows
-static constexpr ccColor3B COL_EXT = { 59, 91, 150 };      // extended list rows
+// Matches the GDGL v2 site: dark navy panels, dashed grey borders, blue accents
+static constexpr ccColor3B COL_BG = { 13, 18, 30 };        // popup background
+static constexpr ccColor3B COL_DARK = { 17, 24, 39 };      // header / bars
+static constexpr ccColor3B COL_FIELD = { 10, 14, 24 };     // search box / info box
+static constexpr ccColor3B COL_MAIN = { 20, 28, 44 };      // list cards
+static constexpr ccColor3B COL_EXT = { 20, 28, 44 };       // extended list cards
+static constexpr ccColor3B COL_BLUE = { 84, 166, 226 };    // site accent blue
+static constexpr ccColor3B COL_BORDER = { 71, 82, 99 };    // dashed borders
 static constexpr ccColor3B COL_GOLD = { 255, 210, 63 };
 static constexpr ccColor3B COL_SILVER = { 207, 214, 222 };
 static constexpr ccColor3B COL_BRONZE = { 216, 137, 74 };
-static constexpr ccColor3B COL_MUTED = { 217, 194, 163 };
-static constexpr ccColor3B COL_LABEL = { 201, 176, 138 };
+static constexpr ccColor3B COL_MUTED = { 160, 168, 182 };
+static constexpr ccColor3B COL_LABEL = { 140, 152, 172 };
 
 static ccColor4F toColor4F(ccColor3B c, float a = 1.f) {
     return { c.r / 255.f, c.g / 255.f, c.b / 255.f, a };
@@ -205,12 +209,44 @@ static void setFavorite(ListLevel const& lvl, bool fav) {
 // Small UI helpers
 // ---------------------------------------------------------------------------
 
-static CCScale9Sprite* panel(CCSize size, ccColor3B color, GLubyte opacity = 255) {
-    auto spr = CCScale9Sprite::create("square02b_001.png");
-    spr->setColor(color);
-    spr->setOpacity(opacity);
-    spr->setContentSize(size);
-    return spr;
+// Dashed outline like the boxes on the GDGL site
+static CCDrawNode* dashedRect(CCSize size, ccColor3B color) {
+    auto draw = CCDrawNode::create();
+    auto col = toColor4F(color);
+    constexpr float dash = 4.f, gap = 3.f, w = 0.45f;
+    auto line = [&](CCPoint a, CCPoint b) {
+        float len = ccpDistance(a, b);
+        auto dir = ccpMult(ccpSub(b, a), 1.f / len);
+        for (float t = 0; t < len; t += dash + gap) {
+            float e = std::min(t + dash, len);
+            draw->drawSegment(ccpAdd(a, ccpMult(dir, t)), ccpAdd(a, ccpMult(dir, e)), w, col);
+        }
+    };
+    line({ 0, 0 }, { size.width, 0 });
+    line({ 0, size.height }, { size.width, size.height });
+    line({ 0, 0 }, { 0, size.height });
+    line({ size.width, 0 }, { size.width, size.height });
+    return draw;
+}
+
+// Flat box: solid fill + dashed border (anchored at its centre)
+static CCNode* panel(CCSize size, ccColor3B color, GLubyte opacity = 255) {
+    auto node = CCNode::create();
+    node->setContentSize(size);
+    node->setAnchorPoint({ 0.5f, 0.5f });
+    node->ignoreAnchorPointForPosition(false);
+    auto fill = CCLayerColor::create({ color.r, color.g, color.b, opacity }, size.width, size.height);
+    node->addChild(fill);
+    if (opacity == 255) node->addChild(dashedRect(size, COL_BORDER));
+    return node;
+}
+
+// Replaces GD's brown popup frame with the site's navy box
+static void restylePopup(CCNode* oldBg, CCNode* mainLayer, float w, float h) {
+    if (oldBg) oldBg->setVisible(false);
+    auto bg = panel({ w, h }, COL_BG);
+    bg->setPosition({ w / 2, h / 2 });
+    mainLayer->addChild(bg, -10);
 }
 
 // Coloured circle with a number in it (gold / silver / bronze for the top 3)
@@ -222,7 +258,7 @@ static CCNode* rankBadge(ListLevel const& lvl, float radius) {
             return trophy;
         }
     }
-    ccColor3B fill = lvl.bucket == "extended" ? ccColor3B{ 36, 64, 111 } : ccColor3B{ 74, 40, 16 };
+    ccColor3B fill = { 30, 41, 59 };
     ccColor3B text = { 255, 255, 255 };
     if (lvl.bucket == "main" && lvl.position == 1) { fill = COL_GOLD; text = { 61, 34, 14 }; }
     if (lvl.bucket == "main" && lvl.position == 2) { fill = COL_SILVER; text = { 44, 44, 42 }; }
@@ -283,9 +319,18 @@ static void openLevel(std::string const& id) {
 static CCMenuItemSpriteExtra* textButton(
     char const* text, char const* texture, float scale, std::function<void()> onClick, char const* font = "goldFont.fnt"
 ) {
-    auto spr = ButtonSprite::create(text, font, texture, 0.8f);
-    spr->setScale(scale);
-    return CCMenuItemExt::createSpriteExtra(spr, [onClick](CCMenuItemSpriteExtra*) { onClick(); });
+    // Flat site-style button: blue for the main action, navy with blue text otherwise
+    bool primary = std::string_view(texture) == "GJ_button_01.png" || std::string_view(texture) == "GJ_button_02.png";
+    auto lbl = CCLabelBMFont::create(text, "bigFont.fnt");
+    lbl->setScale(0.55f);
+    float w = lbl->getScaledContentSize().width + 18.f;
+    auto box = panel({ w, 30.f }, primary ? ccColor3B{ 37, 99, 156 } : COL_DARK);
+    lbl->setColor(primary ? ccColor3B{ 255, 255, 255 } : COL_BLUE);
+    lbl->setPosition({ w / 2, 15.f });
+    box->addChild(lbl);
+    box->setScale(scale);
+    (void)font;
+    return CCMenuItemExt::createSpriteExtra(box, [onClick](CCMenuItemSpriteExtra*) { onClick(); });
 }
 
 // ---------------------------------------------------------------------------
@@ -303,6 +348,7 @@ protected:
 
     bool init(ListLevel level, std::function<void()> onFavoriteChanged) {
         if (!Popup::init(W, H)) return false;
+        restylePopup(m_bgSprite, m_mainLayer, W, H);
         m_level = std::move(level);
         m_onFavoriteChanged = std::move(onFavoriteChanged);
         auto const& lvl = m_level;
@@ -328,9 +374,10 @@ protected:
         bool hasThumb = !lvl.thumbUrl.empty();
         float nameWidth = hasThumb ? 150.f : 240.f;
 
-        auto name = CCLabelBMFont::create(lvl.name.c_str(), "goldFont.fnt");
+        auto name = CCLabelBMFont::create(lvl.name.c_str(), "bigFont.fnt");
         name->setAnchorPoint({ 0.f, 0.5f });
-        name->limitLabelWidth(nameWidth, 0.75f, 0.2f);
+        name->setColor(COL_BLUE);
+        name->limitLabelWidth(nameWidth, 0.6f, 0.2f);
         name->setPosition({ 60.f, H - 57.f });
         m_mainLayer->addChild(name);
 
@@ -393,7 +440,7 @@ protected:
         // Buttons
         if (!lvl.levelID.empty()) {
             auto id = lvl.levelID;
-            auto play = textButton("Play level", "GJ_button_01.png", 0.7f, [id] { openLevel(id); });
+            auto play = textButton("Play level", "GJ_button_01.png", 0.8f, [id] { openLevel(id); });
             play->setPosition({ W / 2, 58.f });
             m_buttonMenu->addChild(play);
         } else {
@@ -457,7 +504,7 @@ protected:
     static constexpr float LIST_TOP = H - 104.f;
     static constexpr float LIST_BOTTOM = 40.f;
     static constexpr float LIST_H = LIST_TOP - LIST_BOTTOM;
-    static constexpr float ROW_H = 36.f;
+    static constexpr float ROW_H = 54.f;
 
     ScrollLayer* m_list = nullptr;
     CCLabelBMFont* m_status = nullptr;
@@ -478,6 +525,7 @@ protected:
 
     bool init() {
         if (!Popup::init(W, H)) return false;
+        restylePopup(m_bgSprite, m_mainLayer, W, H);
 
         // ----- Header
         auto header = panel({ W - 16.f, 40.f }, COL_DARK);
@@ -488,11 +536,18 @@ protected:
         logo->setPosition({ 48.f, H - 28.f });
         m_mainLayer->addChild(logo);
 
-        auto title = CCLabelBMFont::create("GD Gaming List", "goldFont.fnt");
+        // "Geometry Dash" in white + "Gaming List" in blue, like the site's heading
+        auto title = CCLabelBMFont::create("Geometry Dash", "bigFont.fnt");
         title->setAnchorPoint({ 0.f, 0.5f });
-        title->setScale(0.65f);
-        title->setPosition({ 70.f, H - 21.f });
+        title->setScale(0.48f);
+        title->setPosition({ 70.f, H - 20.f });
         m_mainLayer->addChild(title);
+        auto title2 = CCLabelBMFont::create("Gaming List", "bigFont.fnt");
+        title2->setAnchorPoint({ 0.f, 0.5f });
+        title2->setScale(0.48f);
+        title2->setColor(COL_BLUE);
+        title2->setPosition({ 70.f + title->getScaledContentSize().width + 5.f, H - 20.f });
+        m_mainLayer->addChild(title2);
 
         m_subtitle = CCLabelBMFont::create("Loading...", "chatFont.fnt");
         m_subtitle->setAnchorPoint({ 0.f, 0.5f });
@@ -508,8 +563,9 @@ protected:
             eyes->setScale(26.f / eyes->getContentSize().width);
             eyes->setPosition({ 25.f, 23.f });
             node->addChild(eyes);
-            auto lbl = CCLabelBMFont::create("Random", "goldFont.fnt");
-            lbl->setScale(0.38f);
+            auto lbl = CCLabelBMFont::create("Random", "bigFont.fnt");
+            lbl->setScale(0.3f);
+            lbl->setColor(COL_BLUE);
             lbl->setPosition({ 25.f, 4.f });
             node->addChild(lbl);
             randomSpr = node;
@@ -523,8 +579,9 @@ protected:
         m_buttonMenu->addChild(random);
 
         // ----- Search + favourites toggle
-        auto search = TextInput::create(420.f, "Search levels or players", "bigFont.fnt");
+        auto search = TextInput::create(420.f, "Filter shown demons...", "bigFont.fnt");
         search->setScale(0.8f);
+        if (auto sbg = search->getBGSprite()) { sbg->setColor(COL_FIELD); sbg->setOpacity(255); }
         search->setPosition({ W / 2 - 18.f, H - 64.f });
         search->setCallback([this](std::string const& text) {
             m_search = lower(text);
@@ -542,7 +599,7 @@ protected:
         m_mainLayer->addChild(m_tabMenu);
 
         // ----- List
-        auto listBg = panel({ LIST_W + 6.f, LIST_H + 6.f }, { 0, 0, 0 }, 70);
+        auto listBg = panel({ LIST_W + 6.f, LIST_H + 6.f }, COL_FIELD, 140);
         listBg->setPosition({ W / 2, LIST_BOTTOM + LIST_H / 2 });
         m_mainLayer->addChild(listBg);
 
@@ -748,9 +805,9 @@ protected:
             size_t count = bucket == "all"
                 ? m_levels.size()
                 : std::count_if(m_levels.begin(), m_levels.end(), [&](auto const& l) { return l.bucket == bucket; });
-            auto text = fmt::format("{} {}", capitalize(bucket), count);
-            auto spr = ButtonSprite::create(text.c_str(), "bigFont.fnt", "GJ_button_04.png", 0.8f);
-            spr->setScale(0.45f);
+            auto text = bucket == "all" ? fmt::format("All ({})", count) : fmt::format("{} List ({})", capitalize(bucket), count);
+            auto spr = CCLabelBMFont::create(text.c_str(), "bigFont.fnt");
+            spr->setScale(0.38f);
             auto btn = CCMenuItemExt::createSpriteExtra(spr, [this, bucket](CCMenuItemSpriteExtra*) {
                 m_filter = bucket;
                 this->rebuild();
@@ -764,8 +821,9 @@ protected:
     void updateTabs() {
         for (auto node : CCArrayExt<CCMenuItemSpriteExtra*>(m_tabMenu->getChildren())) {
             auto bucket = static_cast<CCString*>(node->getUserObject())->getCString();
-            static_cast<ButtonSprite*>(node->getNormalImage())
-                ->updateBGImage(m_filter == bucket ? "GJ_button_02.png" : "GJ_button_04.png");
+            // Active tab in the site's blue, the others in white
+            static_cast<CCLabelBMFont*>(node->getNormalImage())
+                ->setColor(m_filter == bucket ? COL_BLUE : ccColor3B{ 235, 238, 243 });
         }
     }
 
@@ -820,44 +878,50 @@ protected:
         auto row = CCNode::create();
         row->setContentSize({ LIST_W, ROW_H });
 
-        auto bg = panel({ LIST_W - 4.f, ROW_H }, ext ? COL_EXT : COL_MAIN);
+        // Site-style card: dashed box, video thumbnail, "#N - Name" in blue, byline and points
+        auto bg = panel({ LIST_W - 4.f, ROW_H - 2.f }, ext ? COL_EXT : COL_MAIN);
         bg->setPosition({ LIST_W / 2, ROW_H / 2 });
         row->addChild(bg);
 
-        // Coloured strip on the left: medal colour for the top 3
-        ccColor3B strip = ext ? ccColor3B{ 133, 183, 235 } : ccColor3B{ 176, 112, 60 };
-        if (!ext && lvl.position == 1) strip = COL_GOLD;
-        if (!ext && lvl.position == 2) strip = COL_SILVER;
-        if (!ext && lvl.position == 3) strip = COL_BRONZE;
-        auto stripNode = CCLayerColor::create({ strip.r, strip.g, strip.b, 255 }, 4.f, ROW_H - 4.f);
-        stripNode->setPosition({ 4.f, 2.f });
-        row->addChild(stripNode);
+        float textX = 10.f;
+        if (!lvl.thumbUrl.empty()) {
+            auto url = lvl.thumbUrl;
+            if (auto at = url.find("hqdefault"); at != std::string::npos) url.replace(at, 9, "mqdefault");
+            auto thumb = LazySprite::create({ 72.f, 40.5f });
+            thumb->setAutoResize(true);
+            thumb->setPosition({ 44.f, ROW_H / 2 });
+            thumb->loadFromUrl(url);
+            row->addChild(thumb);
+            textX = 88.f;
+        }
 
-        auto badge = rankBadge(lvl, 13.f);
-        badge->setPosition({ 26.f, ROW_H / 2 });
-        row->addChild(badge);
-
-        auto name = CCLabelBMFont::create(lvl.name.c_str(), "bigFont.fnt");
+        auto name = CCLabelBMFont::create(fmt::format("#{} - {}", lvl.position, lvl.name).c_str(), "bigFont.fnt");
         name->setAnchorPoint({ 0.f, 0.5f });
-        name->limitLabelWidth(ext ? 200.f : 230.f, 0.48f, 0.2f);
-        name->setPosition({ 46.f, ROW_H / 2 + 7.f });
+        name->setColor(COL_BLUE);
+        name->limitLabelWidth(LIST_W - textX - 96.f, 0.42f, 0.15f);
+        name->setPosition({ textX, ROW_H / 2 + 12.f });
         row->addChild(name);
 
         auto byline = CCLabelBMFont::create(lvl.byline.c_str(), "chatFont.fnt");
         byline->setAnchorPoint({ 0.f, 0.5f });
-        byline->limitLabelWidth(240.f, 0.5f, 0.2f);
-        byline->setColor(ext ? ccColor3B{ 219, 230, 251 } : ccColor3B{ 232, 207, 178 });
-        byline->setPosition({ 46.f, ROW_H / 2 - 8.f });
+        byline->limitLabelWidth(LIST_W - textX - 96.f, 0.5f, 0.2f);
+        byline->setPosition({ textX, ROW_H / 2 - 2.f });
         row->addChild(byline);
 
+        if (!lvl.score.empty()) {
+            auto pts = CCLabelBMFont::create(lvl.score.c_str(), "chatFont.fnt");
+            pts->setAnchorPoint({ 0.f, 0.5f });
+            pts->limitLabelWidth(LIST_W - textX - 96.f, 0.45f, 0.2f);
+            pts->setColor(COL_MUTED);
+            pts->setPosition({ textX, ROW_H / 2 - 14.f });
+            row->addChild(pts);
+        }
+
         if (ext) {
-            auto tag = panel({ 30.f, 13.f }, { 133, 183, 235 });
-            tag->setPosition({ LIST_W - 100.f, ROW_H / 2 });
-            row->addChild(tag);
-            auto tagLbl = CCLabelBMFont::create("EXT", "bigFont.fnt");
-            tagLbl->setScale(0.3f);
-            tagLbl->setColor({ 12, 68, 124 });
-            tagLbl->setPosition(tag->getPosition());
+            auto tagLbl = CCLabelBMFont::create("EXTENDED", "bigFont.fnt");
+            tagLbl->setScale(0.22f);
+            tagLbl->setColor(COL_BLUE);
+            tagLbl->setPosition({ LIST_W - 46.f, ROW_H - 9.f });
             row->addChild(tagLbl);
         }
 
@@ -865,7 +929,7 @@ protected:
             auto star = CCSprite::createWithSpriteFrameName("GJ_starsIcon_001.png");
             if (star) {
                 star->setScale(0.45f);
-                star->setPosition({ LIST_W - (ext ? 128.f : 100.f), ROW_H / 2 });
+                star->setPosition({ LIST_W - 92.f, ROW_H / 2 });
                 row->addChild(star);
             }
         }
