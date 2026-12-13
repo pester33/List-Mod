@@ -1,3 +1,6 @@
+# v1.5.5
+- Moved to the new GD Gaming List site (gdgl-v2.onrender.com), since the old x10 host is gone
+
 # v1.5.4
 - iOS support (GD 2.2091)
 

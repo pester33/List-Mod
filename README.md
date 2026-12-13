@@ -1,6 +1,6 @@
 # GD Gaming List (Geode mod)
 
-Official mod for the GD Gaming List (gdgl.x10.mx): browse the list inside Geometry Dash 2.2091 (Geode 6.0.0-alpha.1).
+Official mod for the GD Gaming List (gdgl-v2.onrender.com): browse the list inside Geometry Dash 2.2091 (Geode 6.0.0-alpha.1).
 
 ## Download
 Every push builds the mod for both GD versions on GitHub Actions:

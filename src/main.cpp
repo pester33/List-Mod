@@ -22,9 +22,9 @@ static void setTimeout(web::WebRequest& req, int secs) {
 
 // The list site embeds its full level list as JSON on the Roulette page:
 // <script id="roulette-data" type="application/json">[ ... ]</script>
-static constexpr auto LIST_SITE = "http://gdgl.x10.mx/gdgaminglist/";
-static constexpr auto SITE_ROOT = "http://gdgl.x10.mx";
-static constexpr auto DATA_PAGE = "http://gdgl.x10.mx/gdgaminglist/roulette";
+static constexpr auto LIST_SITE = "https://gdgl-v2.onrender.com/";
+static constexpr auto SITE_ROOT = "https://gdgl-v2.onrender.com";
+static constexpr auto DATA_PAGE = "https://gdgl-v2.onrender.com/roulette";
 static constexpr auto DATA_MARKER = "id=\"roulette-data\"";
 static constexpr auto DATA_END = "</script>";
 // Backup copy of the list, refreshed by a GitHub Action every 30 minutes.
