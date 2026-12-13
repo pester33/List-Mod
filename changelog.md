@@ -1,3 +1,6 @@
+# v1.6.1
+- Back on the original GD Gaming List site (gdgl.x10.mx), now that it works again
+
 # v1.6.0
 - New look matching the GDGL v2 site: dark navy boxes with dashed borders, blue accents, and level cards with video thumbnails
 

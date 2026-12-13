@@ -28,7 +28,7 @@ jobs:
         run: |
           curl -sS -L --retry 3 --max-time 90 \
             -A "Mozilla/5.0 (Windows NT 10.0; Win64; x64) GDGamingListMirror/1.0" \
-            "https://gdgl-v2.onrender.com/roulette" -o page.html
+            "http://gdgl.x10.mx/gdgaminglist/roulette" -o page.html
 
       - name: Extract and check the list data
         run: |
